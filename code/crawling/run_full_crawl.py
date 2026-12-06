@@ -5,7 +5,6 @@ Seed Registry의 165개 entity(KR 82, JP 83)를 수집한다.
 이미지 중심 HTML은 별도로 표시하며, 게시판 페이지 수집 수를 제한한다.
 """
 import os
-from pathlib import Path
 import io
 import re
 import time
@@ -20,10 +19,9 @@ import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 SEED_XLSX = f"{COMP_ROOT}/0_crawling/phase2_seed_registry/seed_registry.xlsx"
@@ -53,8 +51,8 @@ _selenium_driver = None
 
 EMAIL_RE = re.compile(r"^[\w.+-]+@[\w-]+\.[\w.-]+$")
 
-PDF_MAX_BYTES = 20 * 1024 * 1024  # 20MB 넘는 PDF는 스킵(안전장치)
-OCR_TEXT_THRESHOLD = 50           # 이만큼도 텍스트가 안 나오면 이미지기반으로 간주
+PDF_MAX_BYTES = 20 * 1024 * 1024  # 20MB 초과 PDF 스킵
+OCR_TEXT_THRESHOLD = 50           # 이 이하면 이미지 기반 PDF로 간주
 OCR_MAX_PAGES = 5                 # OCR은 PDF 앞 5페이지까지만
 
 
@@ -155,14 +153,14 @@ def extract_page(html, base_url):
     title_tag = soup.find("title")
     title = title_tag.get_text(strip=True) if title_tag else ""
 
-    # 링크/이미지는 정제 전 원본에서 뽑는다(메뉴 링크도 스코프 판단엔 필요).
+    # 링크/이미지는 정제 전 원본에서 추출 (메뉴 링크 포함)
     links, pdfs, images = [], [], []
     seen = set()
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
         if not href or href.startswith("#") or href.startswith("javascript:") or href.startswith("mailto:"):
             continue
-        if EMAIL_RE.match(href):  # mailto 없이 적힌 이메일 링크도 제외
+        if EMAIL_RE.match(href):  # mailto 없는 이메일 링크 제외
             continue
         abs_url = urljoin(base_url, href)
         abs_url = abs_url.split("#")[0]
@@ -183,9 +181,9 @@ def extract_page(html, base_url):
             continue
         images.append(urljoin(base_url, src))
 
-    # 링크/이미지 다 뽑은 뒤 구조적 노이즈(메뉴/헤더/푸터/스크립트) 제거하고 본문 텍스트 추출.
-    # 완전한 본문(main_text) 추출은 별도 전처리 단계(Trafilatura)에서 하고, 여기서는
-    # 명백한 비-본문 태그만 제거하는 가벼운 정제만 수행한다.
+    # 링크/이미지 추출 후 메뉴·헤더·푸터·스크립트 제거
+    # 본문 추출은 전처리(Trafilatura)에서,
+    # 여기서는 비-본문 태그만 제거.
     for tag in soup(["script", "style", "nav", "header", "footer", "noscript"]):
         tag.decompose()
     body_text = soup.get_text(separator=" ", strip=True)
@@ -292,9 +290,9 @@ def crawl_one(seed_row, do_pdf_extract=True):
                              "n_links": 0, "n_pdf": 0, "n_images": 0, "note": "HTTP_ERROR",
                              "pdf_urls": [], "possible_image_content": False})
             return None
-        # Content-Type에 charset이 명시돼 있으면 그대로 신뢰(requests가 이미 정확히 파싱함).
+        # Content-Type charset 있으면 그대로 사용
         # charset이 없을 때만 chardet(apparent_encoding) 추정치로 보완
-        # (무조건 덮어쓰면 UTF-8 declared 페이지도 오탐될 수 있음, 예: 한양대 -> Windows-1254).
+        # (무조건 덮어쓰면 오탐, 예: 한양대 Windows-1254)
         if "charset" not in resp.headers.get("Content-Type", "").lower():
             resp.encoding = resp.apparent_encoding or resp.encoding
         title, body_text, links, pdfs, images = extract_page(resp.text, url)
@@ -389,7 +387,7 @@ def main():
     all_pdf_cache = {}
     total = len(order)
 
-    # 전체 수집 결과를 기록할 체크포인트를 초기화한다.
+    # 체크포인트 초기화
     open(CHECKPOINT_JSONL, "w", encoding="utf-8").close()
 
     for i, eid in enumerate(order, 1):
@@ -404,7 +402,7 @@ def main():
                                        "entity_name": seed_row["entity_name"],
                                        "crawl_instruction": seed_row["crawl_instruction"]}, **r})
         out_records.extend(entity_records)
-        # 엔티티 단위 증분 체크포인트 - 중간에 죽어도 여기까지는 살아남는다.
+        # entity 단위 체크포인트 (중단 대비)
         with open(CHECKPOINT_JSONL, "a", encoding="utf-8") as f:
             for rec in entity_records:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -412,7 +410,7 @@ def main():
                 f.write(json.dumps({"__pdf__": pu, **info}, ensure_ascii=False) + "\n")
         print(f"    -> {len(results)} pages", flush=True)
 
-    # 전체 크롤링 끝난 직후, 엑셀 저장 전에 한 번 더 통째로 체크포인트(안전장치 이중화)
+    # 엑셀 저장 전 전체 체크포인트
     with open(CHECKPOINT_FULL_JSON, "w", encoding="utf-8") as f:
         json.dump({"out_records": out_records, "pdf_cache": all_pdf_cache}, f, ensure_ascii=False)
     print("full checkpoint saved:", CHECKPOINT_FULL_JSON, flush=True)

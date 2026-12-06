@@ -18,7 +18,7 @@ from common import mention_common
 
 ESG_CONCEPTS_KR_PATH = cfg.ESG_ROOT / "korea" / "preprocessing" / "esg_concepts_kr.json"
 
-FP_EXCLUDE_KW = {"법", "물"}  # 단독 사용 시 FP 비율 높아 전면 제외. 'water'(영문)는 유지.
+FP_EXCLUDE_KW = {"법", "물"}  # 단독 사용 시 오탐 많아 제외. 'water'는 유지.
 
 
 def load_esg_concepts_kr(path: Path = ESG_CONCEPTS_KR_PATH) -> dict:
@@ -76,7 +76,7 @@ _RE_REPEAT_SYM = re.compile(r"[-=_]{4,}")
 _RE_SPACE = re.compile(r"[ \t]+")
 _RE_NEWLINE = re.compile(r"\n{3,}")
 
-# 문장 중간에 섞여 나오는 UI 잔재 (줄 단위로는 안 걸러짐)
+# 문장 중간 UI 잔재 (줄 단위 필터로는 안 걸림)
 # 예: "홍길동 조교수 홍길동 사이트로 이동 Gildong Hong ...", "COPYRIGHT (C)2024 Department ..."
 _RE_INLINE_NOISE = [
     re.compile(r"[가-힣]{2,10}\s*사이트로\s*이동"),

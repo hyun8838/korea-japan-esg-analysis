@@ -4,16 +4,14 @@ Target Field 상속·검증, 본문 병합, PDF 포함 필터(A/B/F/H, 중복 �
 ESG 분석용 최종 문서 데이터셋 생성. 수동 검토 결과 반영 후 실행.
 """
 import os
-from pathlib import Path
 import csv
 import openpyxl
 from openpyxl.styles import Font, PatternFill
 from collections import Counter
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 ROOT = f"{COMP_ROOT}/0_crawling"

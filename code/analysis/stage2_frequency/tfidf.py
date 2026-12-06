@@ -4,7 +4,7 @@
 ESG concept 단위(전체어휘 아님)로 문서별 TF-IDF를 계산한 뒤,
 page_type별로 묶어 평균(mean_tfidf)낸다. 표 구조는 keyword/category/raw_count/doc_freq/mean_tfidf.
 
-주의: 한국어·일본어 어휘집합이 달라 직접 통계비교가 아니라 정성적 병렬대조.
+주의: 어휘집합이 달라 통계비교가 아니라 정성 병렬 대조.
 상위 키워드마다 원문 문장 예시(최대 5개, common/sample_text.py 기준)를 함께 산출.
 """
 import sys
@@ -40,11 +40,10 @@ def build_pagetype_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, ou
 
     vec = TfidfVectorizer(analyzer=lambda x: x, lowercase=False)
     tfidf_matrix = vec.fit_transform([doc_tokens.iloc[i] for i in non_empty_idx])
-    # sklearn 0.24대(get_feature_names_out 미지원)/1.0+ 양쪽 호환(환경 버전 고정 문제, wordcloud/Pillow와 동일 성격).
+    # sklearn 0.24 / 1.0+ 양쪽 호환 (get_feature_names_out)
     terms = vec.get_feature_names_out() if hasattr(vec, "get_feature_names_out") else vec.get_feature_names()
 
-    # sparse DataFrame에서 (sub > 0).sum(axis=0)이 카운트가 아니라 불리언을 반환하는
-    # pandas sparse dtype 버그성 동작이 있어 dense로 변환해서 사용 (ESG concept 어휘만 대상이라 메모리 문제 없음)
+    # sparse에서 (sub > 0).sum(axis=0)이 불리언을 반환해 dense로 변환
     tfidf_df = pd.DataFrame(
         tfidf_matrix.toarray(), index=[doc_ids[i] for i in non_empty_idx], columns=terms
     )
@@ -77,7 +76,7 @@ def build_pagetype_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, ou
                 "raw_count": int(raw_count.get(term, 0)), "doc_freq": int(doc_freq.get(term, 0)),
                 "mean_tfidf": round(float(score), 5),
             })
-            # 원문 샘플: 이 page_type 안에서 이 키워드(canonical)가 등장한 문장 중 최대 N개
+            # 원문 샘플: page_type 내 키워드(canonical) 등장 문장 최대 N개
             kw_mentions = pt_mentions[pt_mentions["canonical"] == term]
             kw_mentions = sample_text.attach_doc_meta(kw_mentions, docs)
             picked = sample_text.sample_rows(kw_mentions, SAMPLES_PER_KEYWORD, keyword_hint=term)
@@ -98,7 +97,7 @@ def build_pagetype_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, ou
 def build_field_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, out_dir: Path,
                        top_n: int = 15, min_docs: int = 30):
     """D. target_field(계열)별 ESG concept 특징어 TF-IDF. build_pagetype_tfidf와 동일 방법론,
-    page_type 대신 target_field_primary로 묶는다. association.py의 계열별 분석과 동일하게
+    page_type 대신 target_field_primary로 묶는다.
     문서 30건 미만 계열은 스킵."""
     d_main = docs[docs["is_main"]].copy()
     m_main = merged[merged["is_main"]]
@@ -171,7 +170,7 @@ ESG_CATEGORY_MEMBERSHIP = {
     "S": {"S", "DUP_ES", "DUP_SG"},
     "E": {"E", "DUP_ES", "DUP_EG"},
     "G": {"G", "DUP_SG", "DUP_EG"},
-}  # frequency.py ESG_SUBCATEGORY_MEMBERSHIP과 동일 정의, DUP는 관련 범주 모두에 중복 포함
+}  # frequency.py와 동일 (DUP는 두 범주 모두)
 
 
 def build_esg_category_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, out_dir: Path, top_n: int = 15):
@@ -180,7 +179,7 @@ def build_esg_category_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str
     키워드(concept) 자체의 속성이라 전체 코퍼스로 TF-IDF를 한 번 계산한 뒤 키워드 자기 범주
     기준으로 재정렬해 범주별 top_n을 뽑는다(B/D와 동일 TfidfVectorizer, 그룹 기준만 다름).
     G(+DUP_SG+DUP_EG) 범주는 키워드 자체가 적어(한국 11개, 일본 7개) top_n을 못 채우거나
-    표본이 얇을 수 있음 — 해석 시 주의."""
+    표본이 얇을 수 있음. 해석 시 주의."""
     d_main = docs[docs["is_main"]].copy()
     m_main = merged[merged["is_main"]]
 
@@ -202,7 +201,7 @@ def build_esg_category_tfidf(merged: pd.DataFrame, docs: pd.DataFrame, lang: str
 
     category_of = m_main.drop_duplicates("canonical").set_index("canonical")["category"].to_dict()
 
-    # 전체 코퍼스(단일 그룹) 기준 mean TF-IDF·doc_freq·raw_count — B/D와 동일 계산이나 그룹 분할 없음
+    # 전체 코퍼스 기준 mean TF-IDF·doc_freq·raw_count (그룹 분할 없음)
     mean_tfidf_all = tfidf_df.mean(axis=0)
     doc_freq_all = (tfidf_df > 0).sum(axis=0)
     raw_count_all = m_main["canonical"].value_counts()
@@ -252,12 +251,12 @@ def build_stage2_tfidf_report(lang: str):
     return table
 
 
-TOP_N = 15  # 보고서 표에 실린 상위 개수(tfidf.py의 top_n과 동일해야 함)
+TOP_N = 15  # 보고서 표 상위 개수
 OUT = cfg.OUTPUT_DIR / "significance" / "TFIDF_rank_vs_rawcount_spearman.csv"
 
 
 def _doc_term_tfidf(merged: pd.DataFrame, docs: pd.DataFrame):
-    """tfidf.py의 build_*_tfidf 앞부분과 동일한 문서×concept TF-IDF 행렬."""
+    """문서×concept TF-IDF 행렬."""
     d_main = docs[docs["is_main"]].copy()
     m_main = merged[merged["is_main"]]
 
@@ -314,7 +313,7 @@ def build_rank_correlation_report():
         d_idx = d_main.set_index("doc_id")
         vocab_note[lang] = tfidf_df.shape
 
-        # --- F. ESG 범주별(전체 코퍼스 단일 그룹 TF-IDF를 키워드 범주로 재정렬) ---
+        # F. ESG 범주별(전체 코퍼스 단일 그룹 TF-IDF를 키워드 범주로 재정렬)
         mean_all = tfidf_df.mean(axis=0)
         raw_all = m_main["canonical"].value_counts()
         _both_scopes(rows, lang, "F_ESG범주별", "ALL", "corpus (all concepts)", mean_all, raw_all)
@@ -323,7 +322,7 @@ def build_rank_correlation_report():
             _both_scopes(rows, lang, "F_ESG범주별", esg_cat, f"ESG category {esg_cat}",
                          mean_all.loc[cat_terms], raw_all)
 
-        # --- B. page_type별 ---
+        # B. page_type별
         for pt in [p for p in cfg.PAGE_TYPE_ORDER if p not in cfg.EXCLUDED_FROM_MAIN_PAGE_TYPES]:
             ids = [d for d in d_idx.index[d_idx["page_type_reviewed"] == pt] if d in tfidf_df.index]
             if not ids:
@@ -333,7 +332,7 @@ def build_rank_correlation_report():
             _both_scopes(rows, lang, "B_page_type별", pt, cfg.PAGE_TYPE_LABELS[pt]["en"],
                          sub.mean(axis=0), raw)
 
-        # --- D. 계열별(tfidf.py와 동일하게 문서 30건 미만 계열 스킵) ---
+        # D. 계열별 (30건 미만 스킵)
         for tf in cfg.TARGET_FIELD_ORDER:
             ids_all = d_idx.index[d_idx["target_field_primary"] == tf]
             if len(ids_all) < 30:

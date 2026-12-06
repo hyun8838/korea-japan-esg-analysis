@@ -4,17 +4,15 @@ run_full_crawl.py 결과(url_inventory_full.xlsx)에 요약/중복URL 시트를 
 CSV로도 내보낸다. (수집 결과의 URL 중복을 표시한다)
 """
 import os
-from pathlib import Path
 import csv as csvmod
 import openpyxl
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from collections import Counter, defaultdict
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 SRC = f"{COMP_ROOT}/0_crawling/phase4_url_inventory/url_inventory_full.xlsx"

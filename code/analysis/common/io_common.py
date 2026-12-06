@@ -8,9 +8,9 @@ import pandas as pd
 
 from . import config as cfg
 
-# 크롤링 실패/비-HTML 콘텐츠 표시 마커 — 실제 페이지 본문이 아니므로 분석 대상에서 제외
+# 크롤링 실패·비HTML 마커 (분석 제외)
 _ERROR_MARKER_RE = re.compile(r"^\[(fetch failed|non-html|error)", re.IGNORECASE)
-MIN_CLEANED_CHARS = 200  # japan/preprocessing/step1_preprocess.ipynb의 MIN_CHARS=200과 동일 기준
+MIN_CLEANED_CHARS = 200  # 정제 후 200자 미만 문서 제외
 
 
 def load_final_dataset(dataset_path: Path = cfg.FINAL_DATASET_XLSX) -> pd.DataFrame:
@@ -20,7 +20,7 @@ def load_final_dataset(dataset_path: Path = cfg.FINAL_DATASET_XLSX) -> pd.DataFr
 
 
 def drop_invalid_documents(df: pd.DataFrame, verbose: bool = True) -> pd.DataFrame:
-    """본문 없음(null)/크롤링 실패 마커 행 제거. 길이 기준은 텍스트 정제 이후 각 언어 전처리 스크립트에서 별도 적용."""
+    """본문 없음(null)/크롤링 실패 마커 행 제거. 길이 필터는 언어별 전처리에서 적용."""
     n_before = len(df)
     is_null = df["full_text"].isna()
     is_error = df["full_text"].astype(str).str.match(_ERROR_MARKER_RE)
@@ -36,7 +36,7 @@ def drop_invalid_documents(df: pd.DataFrame, verbose: bool = True) -> pd.DataFra
 
 def load_review_overrides(review_path: Path = cfg.REVIEW_XLSX) -> pd.DataFrame:
     """확정_page_type이 채워진 행만 반환. (entity_id, url) 조합이 병합 키.
-    수동검토 입력이 대소문자 혼용될 수 있어 대문자로 정규화 ('제외'는 한글이라 영향 없음)."""
+    수동검토 입력 대문자 정규화."""
     rev = pd.read_excel(review_path, sheet_name="저신뢰_수동검토")
     filled = rev[rev["확정_page_type"].notna()].copy()
     filled["확정_page_type"] = filled["확정_page_type"].astype(str).str.strip().str.upper()
@@ -85,7 +85,7 @@ def apply_review_overrides(
 
 
 def add_scope_columns(df: pd.DataFrame, page_type_col: str = "page_type_reviewed") -> pd.DataFrame:
-    """all(전체) / main(all 중 I,J 제외) 구분을 위한 is_main 불리언 열 추가."""
+    """is_main 열 추가 (all 중 I, J 제외)."""
     df = df.copy()
     df["is_main"] = ~df[page_type_col].isin(cfg.EXCLUDED_FROM_MAIN_PAGE_TYPES)
     return df
@@ -95,7 +95,7 @@ def load_scoped_dataset(
     dataset_path: Path = cfg.FINAL_DATASET_XLSX,
     review_path: Path = cfg.REVIEW_XLSX,
 ) -> pd.DataFrame:
-    """분석 파이프라인 진입점: 데이터 로드 → 빈문서 제거 → 리뷰 반영 → scope 열 추가까지 한 번에."""
+    """분석 파이프라인 진입점: 로드, 빈문서 제거, 리뷰 반영, scope 열 추가."""
     df = load_final_dataset(dataset_path)
     df = drop_invalid_documents(df)
     df = apply_review_overrides(df, dataset_path, review_path)

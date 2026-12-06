@@ -4,15 +4,13 @@
 remarks에 직접 적어둔 크롤링 지시문을 crawl_instruction으로 구조화해서 함께 저장한다.
 """
 import os
-from pathlib import Path
 import re
 import csv
 import openpyxl
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 SRC = f"{COMP_ROOT}/file/lists/univ_list.xlsx"
@@ -39,7 +37,7 @@ URL_RE = re.compile(r'https?://[^\s",]+')
 
 
 def parse_remark(remark):
-    """remark 문자열 -> (crawl_instruction, extra_urls, exclude, raw_remark)"""
+    """remark 문자열에서 (crawl_instruction, extra_urls, exclude, raw_remark)를 뽑는다."""
     r = (remark or "").strip()
     if r in ("", "-"):
         return "normal", [], False, ""
@@ -57,7 +55,7 @@ def parse_remark(remark):
         return "collect_all_then_dedupe", [], False, r
     if r.startswith("수동수집"):
         return "manual_collect", [], False, r
-    # 기존 Phase1의 복수 Target Field 통일배정류 메모 등 - 크롤링 지시 아님
+    # 복수 Target Field 메모 등 (크롤링 지시 아님)
     return "normal", [], False, r
 
 
@@ -194,7 +192,7 @@ def link_parents(entities):
 
 def propagate_menuno_group(entities):
     """collect_all_then_dedupe(경로가 menuNo 쿼리스트링으로만 구분되어 자동분리 불가)로 표시된 hub와
-    같은 university+college에 속한 형제 행에도 동일 처리를 전파. 자동 중복제거 대신
+    같은 university+college의 형제 행에도 같은 처리를 적용한다. 자동 중복제거 대신
     "전체 수집 후 수동분류"로 해결."""
     groups_with_menuno = set()
     for e in entities:

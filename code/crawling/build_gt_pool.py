@@ -6,14 +6,12 @@ GT 풀 통합: 현재 A~J 체계의 라벨 280건과 이전 A~I 체계의 라벨
 14건을 수동으로 확인해 판정했다.
 """
 import os
-from pathlib import Path
 import openpyxl
 from openpyxl.styles import Font, PatternFill
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 ROOT = f"{COMP_ROOT}/0_crawling"
@@ -22,7 +20,7 @@ GT_V1 = f"{ROOT}/old/phase5_page_type/gt_labeling_sample.xlsx"
 CLASSIFIED_CORPUS = f"{ROOT}/old_v2/phase5_page_type/page_type_classified_full.xlsx"
 OUT = f"{ROOT}/phase5_page_type/gt_pool_v3.xlsx"
 
-# A~I 라벨을 A~J 라벨로 변환 (H 제외, H는 수동 판정)
+# A~I 라벨을 A~J로 변환 (H는 수동 판정)
 V1_TO_V2 = {"A": "A", "B": "B", "C": "C", "D": "D", "E": "F", "F": "G", "G": "H", "I": "J"}
 
 def main():

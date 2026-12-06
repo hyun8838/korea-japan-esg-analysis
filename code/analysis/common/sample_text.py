@@ -6,10 +6,9 @@
 주의할 점 2가지:
 1. 목록형 페이지(교원 CV·논문 목록 등, 마침표 없는 나열형 텍스트)가 문장분리기에서 통째로
    하나의 "문장"으로 묶여 수천~수만 자짜리 비정상 문장이 섞일 수 있음.
-2. concept이 여러 별칭(영어·가타카나 등)으로 매칭돼 canonical 이름 자체가 문장에 리터럴로
-   없는 채 샘플로 뽑힐 수 있음.
-sample_rows의 문장 길이 상한과 keyword_hint 인자로 최대한 피하지만 완전히 막을 순 없으므로,
-보고서 작성 시 인용 문장에 실제로 해당 키워드가 보이는지 육안 확인할 것.
+2. 여러 별칭(영어·가타카나 등)으로 매칭된 concept은 canonical 이름이 문장에 없는 채 뽑힐 수 있음.
+sample_rows의 길이 상한과 keyword_hint로 줄이되 완전히 막지는 못함.
+인용 전 키워드가 문장에 실제로 보이는지 확인.
 """
 import pandas as pd
 
@@ -18,14 +17,13 @@ DOC_META_COLS = [
     "target_field_primary", "page_type_reviewed",
 ]
 
-MAX_SENTENCE_LEN = 300  # 이보다 길면 실제 문장이 아니라 목록형 페이지 통짜 텍스트일 가능성이 큼
+MAX_SENTENCE_LEN = 300  # 초과 시 목록형 페이지 통짜 텍스트로 간주
 
 
 def attach_doc_meta(mention_rows: pd.DataFrame, docs: pd.DataFrame) -> pd.DataFrame:
     """mention 행에 대학·URL 등 문서 메타를 붙인다.
-    mention_rows가 이미 병합된 결과(university 등 보유)일 수 있어, 또 병합하면 pandas가
-    university_x/university_y로 접미사를 붙이는 버그가 생김 — 이미 있는 열은 건드리지 않고
-    없는 열만 추가로 병합한다."""
+    mention_rows가 이미 병합된 결과일 수 있어 없는 열만 병합한다.
+    """
     already = set(mention_rows.columns)
     cols = ["doc_id"] + [c for c in DOC_META_COLS if c in docs.columns and c not in already]
     return mention_rows.merge(docs[cols], on="doc_id", how="left")
@@ -35,7 +33,7 @@ def sample_rows(rows: pd.DataFrame, n: int, keyword_hint=None) -> pd.DataFrame:
     """대학이 겹치지 않도록 우선순위를 두고 최대 n건 샘플링.
     keyword_hint를 주면 sentence_text에 그 문자열(들)이 리터럴로 포함된 행을 우선(canonical과
     실제 매칭 별칭이 다른 경우 보완). 리스트면 "전부 포함 > 하나라도 포함 > 무관계" 순으로 완화.
-    짧은 문장(MAX_SENTENCE_LEN 이하)도 우선하되, 조건 만족 행이 없으면 원래 후보군 전체로 복귀."""
+    짧은 문장을 우선하고, 만족하는 행이 없으면 전체 후보에서 뽑는다."""
     if rows.empty or n <= 0:
         return rows.head(0)
     if "sentence_text" in rows.columns:

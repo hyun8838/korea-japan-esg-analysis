@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """분류 결과에서 검토표를 생성하고, 사람이 확정한 유형을 반영한다."""
 import os
-from pathlib import Path
 import argparse
 import re
 from collections import Counter
@@ -9,10 +8,9 @@ from collections import Counter
 import openpyxl
 from openpyxl.styles import Font, PatternFill
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 ROOT = f"{COMP_ROOT}/0_crawling"
@@ -113,7 +111,7 @@ def apply_manual_review():
     for url, codes in codes_by_url.items():
         nonblank = [c for c in codes if c]
         if not nonblank:
-            exclude_urls.add(url)  # 전부 공백 -> 경희대 menuNo 중복/에러페이지류
+            exclude_urls.add(url)  # 전부 공백. 경희대 menuNo 중복/에러페이지류
             continue
         majority_code, _ = Ctr(nonblank).most_common(1)[0]
         if majority_code in VALID_CODES:

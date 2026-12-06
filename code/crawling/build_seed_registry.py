@@ -1,16 +1,14 @@
 # -*- coding: utf-8 -*-
 import os
-from pathlib import Path
 import csv
 from urllib.parse import urlsplit
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 REG_DIR = f"{COMP_ROOT}/0_crawling/phase1_entity_registry"
@@ -81,7 +79,7 @@ def build_seeds(entities, id_prefix):
 
         manual_review_required = instr in ("collect_all_then_dedupe",)
 
-        # 개별 사이트 구조로 인해 경로를 별도 확인해야 하는 사례
+        # 사이트별 경로 별도 확인 필요
         SITE_PATH_ISSUES = {
             "KR-0032": "포털형 CMS의 실제 콘텐츠가 /-1, /-10 같은 숫자 slug 형태로 루트 바로 아래 존재하며 "
                        "/home/ 하위 경로에 포함되지 않음.",

@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
 """GT 364건 leave-one-out 검증과 저장된 예측의 정확도·Cohen's κ 계산."""
-from pathlib import Path
 import os
 import math
 import json
@@ -10,10 +9,9 @@ import openpyxl
 
 client = None
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 ROOT = f"{COMP_ROOT}/0_crawling/phase5_page_type"

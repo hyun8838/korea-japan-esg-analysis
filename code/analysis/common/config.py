@@ -17,7 +17,7 @@ ANALYSIS_ROOT = COMP_ROOT / "analysis"
 OUTPUT_DIR = ANALYSIS_ROOT / "output"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# 언어 코드는 kr(한국)/jp(일본)로 통일 (entity_id 접두어 KR-/JP-와 일치)
+# 언어 코드 kr(한국)/jp(일본)
 LANGS = ["kr", "jp"]
 
 # page_type A~J

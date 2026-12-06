@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""단계 II 빈도분석 — 한국·일본 동일 코드로 결과표와 그림을 산출한다.
+"""단계 II 빈도분석. 한국·일본 동일 코드로 결과표와 그림을 산출한다.
 
 산출 5종:
   1. ESG 범주별 개요 (막대 main/all + 파이 2개)
@@ -8,9 +8,9 @@
   4. 대학별 ESG 언급 문서 비율(%)
   5. page_type별 ESG mention 밀도(1,000자당)
 
-한국(kr)·일본(jp) 모두 이 모듈 하나로 처리 — 언어별로 다른 것은 CSV 원문 라벨과 폰트뿐이고,
-그림(PNG) 안의 제목·축·범례는 영문(en 라벨)으로 통일. 단, 히트맵 키워드 축은 분석 데이터
-자체이므로 번역하지 않고 원문 그대로 둔다."""
+한국(kr)·일본(jp) 모두 이 모듈 하나로 처리한다. 언어별로 다른 것은 CSV 원문 라벨과 폰트뿐이고,
+그림(PNG) 안의 제목·축·범례는 영문(en 라벨)으로 통일. 단, 히트맵 키워드 축은 원문 그대로 둔다.
+"""
 import sys
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def _label(code, lang: str, table: dict) -> str:
 
 
 def _label_en(code, table: dict) -> str:
-    """그림(PNG) chrome 텍스트에 쓰는 영문 라벨(두 교수 공통으로 읽을 수 있게 통일)."""
+    """그림 제목·축·범례용 영문 라벨."""
     entry = table.get(code)
     return entry["en"] if entry else str(code)
 
@@ -151,7 +151,7 @@ def build_heatmap(merged: pd.DataFrame, lang: str, out_dir: Path, top_n: int = 1
 
     row_labels_en = [_label_en(tf, cfg.TARGET_FIELD_LABELS) for tf in cfg.TARGET_FIELD_ORDER]
 
-    plotting.set_font(lang)  # 히트맵 x축(top_concepts)은 원문 키워드 그대로 표시 — CJK 폰트 필요
+    plotting.set_font(lang)  # 히트맵 x축 원문 키워드, CJK 폰트
     fig, ax = plt.subplots(figsize=(1.1 * len(top_concepts) + 2, 5))
     im = ax.imshow(matrix.values, cmap="YlOrRd", aspect="auto")
     ax.set_xticks(range(len(top_concepts)))
@@ -178,8 +178,8 @@ def build_crosstab_density_heatmap(merged: pd.DataFrame, docs: pd.DataFrame, lan
     Cochran(1954) 기준(n<5) 셀은 회색 처리 + "해석 주의" 표시."""
     d_main = docs[docs["is_main"]]
     m_main = merged[merged["is_main"]]
-    # main scope는 정의상 page_type I·J가 존재하지 않으므로(config.EXCLUDED_FROM_MAIN_PAGE_TYPES),
-    # 그 두 열을 넣으면 항상 n=0으로만 나와 의미가 없다 — main에 실제로 존재하는 page_type만 사용.
+    # main에는 I·J가 없음 (config.EXCLUDED_FROM_MAIN_PAGE_TYPES),
+    # 두 열은 n=0이라 제외, main 존재 page_type만 사용.
     page_types_in_scope = [pt for pt in cfg.PAGE_TYPE_ORDER if pt not in cfg.EXCLUDED_FROM_MAIN_PAGE_TYPES]
 
     rows = []
@@ -279,8 +279,8 @@ def build_esg_subcategory_density(merged: pd.DataFrame, docs: pd.DataFrame, lang
 # 4. 대학별 ESG 언급 문서 비율(%)
 def build_university_overview(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, out_dir: Path):
     """4. 대학별 개요 + 대학 규모 대비 정규화 밀도: 페이지당 평균 mention 수, 학과(entity)당
-    평균 페이지 수. 문서당 언급 수는 문서 길이 보정이 안 돼 대학 간 비교시 오해 소지가 있어
-    1,000자당 밀도 열도 함께 추가."""
+    평균 페이지 수. 문서당 언급 수는 길이 보정이 없어
+    1,000자당 밀도 열을 함께 둔다."""
     d_main = docs[docs["is_main"]]
     m_main = merged[merged["is_main"]]
     mention_counts = m_main.groupby("doc_id").size()

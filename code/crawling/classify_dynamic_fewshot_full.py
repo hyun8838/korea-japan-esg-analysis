@@ -1,11 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-규칙/정적few-shot 없이, 검색 기반 동적 few-shot(retrieval-augmented in-context learning)
+규칙/정적 few-shot 없이, 검색 기반 동적 few-shot
 하나로 전체 3,102건(status=200)을 일괄 재분류.
 GT 풀(gt_pool_v3.xlsx, 364건)을 임베딩해 검색 대상으로 삼고, 페이지마다 top-5 유사 예시를
 동적으로 검색해 프롬프트에 삽입 (Liu 2021 / Rubin et al. 2022).
 """
-from pathlib import Path
 import os
 import re
 import math
@@ -17,10 +16,9 @@ from openpyxl.styles import Font, PatternFill
 from openai import OpenAI
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 ROOT = f"{COMP_ROOT}/0_crawling"

@@ -3,11 +3,11 @@
 
 핵심 방법: 전체어휘가 아니라 '선택된(selected) ESG concept 토큰'만 문서별 bag-of-words로 사용.
 전처리 기준:
-  - canonical 병합(한/영, 한국은 이미 stage1에서 canonical로 병합됨 — 별도 처리 불필요)
-  - ESG LDA 전용 추가 불용어(범용어 제거, 계열 판별력 없는 concept)
+  - canonical 병합(한/영). 한국은 stage1에서 이미 병합됨.
+  - ESG LDA 추가 불용어(범용어, 계열 구분력 없는 concept)
 scope A(전체) + scope B(target_field별, 최소 30건) 둘 다 산출.
 
-토픽마다 원문 문장 예시(토픽당 최대 20개, common/sample_text.py 기준)를 산출 — 그 토픽이
+토픽마다 원문 문장 예시(토픽당 최대 20개, common/sample_text.py 기준)를 산출한다. 그 토픽이
 dominant_topic인 문서들 중, 그 토픽 상위 키워드가 실제로 등장한 문장을 뽑는다. 그림 chrome
 텍스트(제목)는 영문으로 통일하고, 워드클라우드 자체의 단어(원문 concept)는 번역하지 않는다.
 """
@@ -27,7 +27,7 @@ from common import plotting
 from common import sample_text
 from common.io_common import load_enriched
 
-# 범용어(계열 구분력 없음, ESG 사전에는 있으나 전 분야에 고르게 등장) 제외
+# 범용어 제외 (계열 구분력 없음)
 ESG_LDA_STOPWORDS = {
     "kr": {"교육", "개발", "관리", "관계", "행동", "실천", "활동"},
     "jp": {"教育", "開発", "管理", "関係", "行動", "実践", "活動"},
@@ -181,7 +181,7 @@ def build_stage4_report(lang: str):
 
     summary_rows = []
 
-    # ── scope A: 전체 ──
+    # scope A: 전체
     result_a = run_lda(doc_tokens_all, PARAMS["A"])
     if result_a:
         terms_a = extract_topic_terms(result_a)
@@ -198,7 +198,7 @@ def build_stage4_report(lang: str):
         print(f"[{lang}] A(전체) LDA: k={result_a['k']}, c_v={result_a['c_v']:.4f}, 문서 {len(doc_tokens_all)}건, "
               f"샘플 {len(samples_a)}건")
 
-    # ── scope B: target_field별 (최소 30건) ──
+    # scope B: target_field별 (최소 30건)
     for tf in cfg.TARGET_FIELD_ORDER:
         sub = doc_tokens_all[doc_tokens_all["target_field_primary"] == tf]
         if len(sub) < MIN_DOCS_PER_FIELD:
@@ -300,7 +300,7 @@ def export_scope_b_doc_topic_dist(lang: str, only_fields=None):
         if not result:
             continue
         dist = doc_topic_distribution(result, docs)
-        # extract_doc_dominant_topic(파이프라인 본체 로직)과 dominant_topic 일치 확인
+        # extract_doc_dominant_topic 결과와 일치 확인
         ref = extract_doc_dominant_topic(result)
         chk = dist.merge(ref, on="doc_id", suffixes=("", "_ref"))
         assert (chk["dominant_topic"] == chk["dominant_topic_ref"]).all(), f"{label}: dominant_topic 불일치"

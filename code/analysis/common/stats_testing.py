@@ -7,7 +7,7 @@ from scipy.stats import kruskal, mannwhitneyu, permutation_test
 
 def benjamini_hochberg(pvalues: list) -> list:
     """Benjamini & Hochberg(1995) FDR 보정. None/NaN 항목은 None 유지.
-    dict→DataFrame 변환시 None이 NaN으로 바뀌므로 pd.notna로 걸러야 함(안 그러면 누적계산이 전부 NaN 오염됨).
+    None/NaN은 pd.notna로 제외.
     """
     valid_idx = [i for i, p in enumerate(pvalues) if pd.notna(p)]
     if not valid_idx:
@@ -35,7 +35,7 @@ def apply_fdr_to_family(df: pd.DataFrame, p_col: str, q_col: str) -> pd.DataFram
     return df
 
 
-# 문서별 상대빈도(mention수÷문서길이)를 표집단위로 Mann-Whitney U(순위)와 Fisher-Pitman(순열) 두 검정을 계산 (Bestgen 2017)
+# 문서별 상대빈도 기준 Mann-Whitney U, Fisher-Pitman 순열검정 (Bestgen 2017)
 
 def doc_count_check(n_a: int, n_b: int, min_n: int = 5) -> dict:
     """문서단위 검정에 필요한 집단별 최소 문서수를 확인한다."""
@@ -44,8 +44,8 @@ def doc_count_check(n_a: int, n_b: int, min_n: int = 5) -> dict:
 
 
 def rank_biserial_from_u(u_stat: float, n_a: int, n_b: int) -> float:
-    """Mann-Whitney U의 순위이연상관(rank-biserial) 효과크기. r = 2*(U/(n_a*n_b)) - 1 (Kerby 2014).
-    U는 a 기준이라 r>0이면 그룹 a가 b보다 대체로 큰 경향."""
+    """Mann-Whitney U의 rank-biserial 효과크기. r = 2*(U/(n_a*n_b)) - 1 (Kerby 2014).
+    U는 a 기준, r>0이면 a가 b보다 크다."""
     return 2 * (u_stat / (n_a * n_b)) - 1
 
 
@@ -65,7 +65,7 @@ def mannwhitney_doc_test(densities_a, densities_b, min_n: int = 5) -> dict:
     try:
         result = mannwhitneyu(a, b, alternative="two-sided")
     except ValueError:
-        # 분산 0 등 검정이 성립하지 않는 퇴화 케이스
+        # 분산 0 등 검정 불가 케이스
         return {**base, "mwu_stat": None, "mwu_p": None, "rank_biserial": None}
     r = rank_biserial_from_u(float(result.statistic), n_a, n_b)
     return {
@@ -79,7 +79,7 @@ def mannwhitney_doc_test(densities_a, densities_b, min_n: int = 5) -> dict:
 def fisher_pitman_doc_test(
     densities_a, densities_b, min_n: int = 5, n_resamples: int = 9999, random_state: int = 42
 ) -> dict:
-    """Fisher-Pitman 순열검정(평균차 기반) — Mann-Whitney U 결과의 로버스트니스 체크 (Bestgen 2017)."""
+    """Fisher-Pitman 순열검정(평균차 기반). Mann-Whitney U 결과의 강건성 체크 (Bestgen 2017)."""
     a = np.asarray(densities_a, dtype=float)
     b = np.asarray(densities_b, dtype=float)
     n_a, n_b = len(a), len(b)
@@ -105,7 +105,7 @@ def pairwise_doc_test(densities_a, densities_b, min_n: int = 5) -> dict:
 
 
 def kruskal_doc_test(density_groups: dict, min_n: int = 5) -> dict:
-    """Kruskal-Wallis H검정 — 문서단위 밀도의 k그룹(학문분야, page_type 등) 이질성 검정. Mann-Whitney U의 k그룹 일반화."""
+    """Kruskal-Wallis H검정. 문서단위 밀도의 k그룹(학문분야, page_type 등) 이질성 검정. Mann-Whitney U의 k그룹 일반화."""
     groups = {k: np.asarray(v, dtype=float) for k, v in density_groups.items()}
     ns = {k: len(v) for k, v in groups.items()}
     valid = len(groups) >= 2 and all(n >= min_n for n in ns.values())

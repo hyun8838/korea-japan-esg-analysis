@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """언어 공용 문장 단위 ESG mention 추출 엔진.
-언어별 concept 사전, 문장 분리 함수, track 판정 규칙을 입력받는다."""
+언어별 concept 사전, 문장 분리 함수, track 규칙을 인자로 받는다."""
 import re
 from dataclasses import dataclass, field
 from typing import Callable, List
@@ -67,7 +67,7 @@ def apply_longest_match(mentions: list) -> list:
 
 
 def extract_doc_mentions(doc_id, sentences: List[str], alias_pool: list) -> list:
-    """문서 한 건의 문장 리스트 → longest-match 적용된 mention row 리스트."""
+    """문서 한 건의 문장 리스트에 longest-match를 적용해 mention row 리스트를 돌려준다."""
     rows = []
     for sent_id, sent in enumerate(sentences):
         raw = collect_mentions_in_sentence(doc_id, sent_id, sent, alias_pool)

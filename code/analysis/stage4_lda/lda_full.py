@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""단계 IV: 전체어휘 기반 일반 LDA — ESG 키워드 한정 LDA(lda_esg.py)와 별도로 병행 제시.
-학과 계열이 토픽으로 잡히는 현상은 알려진 한계로 명시하되 결과 자체는 그대로 제시한다.
+"""단계 IV: 전체어휘 기반 일반 LDA. ESG 키워드 한정 LDA(lda_esg.py)와 별도로 병행 제시.
+학과 계열이 토픽으로 잡히는 한계를 명시한다.
 
 불용어: PROJECT_STOPWORDS와 EN_STOPWORDS(영어 학술 메타데이터·불용어)를
 한국·일본에 공통 적용한다.
 
 파라미터: 비교를 위해 한국·일본에 동일한 PARAMS를 적용한다.
 
-토픽마다 원문 문장 예시(토픽당 최대 20개) — 그 토픽이 dominant_topic인 문서들의 원문을
+토픽마다 원문 문장 예시(토픽당 최대 20개). 그 토픽이 dominant_topic인 문서들의 원문을
 문장 단위로 다시 나눠, 토픽 상위 키워드가 실제 등장한 문장을 추출한다(전체어휘 토큰은
-concept 매핑이 없어 ESG-LDA와 달리 원문을 재분리해서 찾는다). 그림 chrome 텍스트(제목)는
-영문으로 통일, 워드클라우드 단어 자체는 번역하지 않는다.
+concept 매핑이 없어 원문을 다시 문장 분리한다). 그림 제목은
+영문, 워드클라우드 단어는 원문 그대로.
 """
 import os
 import re
@@ -94,7 +94,7 @@ PROJECT_STOPWORDS_JP = {
 
 STOPWORDS_BY_LANG = {"kr": PROJECT_STOPWORDS_KR, "jp": PROJECT_STOPWORDS_JP}
 
-# 한국·일본 완전 동일 파라미터 (비교연구이므로 원칙 통일)
+# 한국·일본 같은 파라미터
 PARAMS = {"k_range": [4, 5, 6, 7, 8, 9, 10], "no_below": 5, "no_above": 0.5, "keep_n": 4000, "passes": 20}
 SAMPLES_PER_TOPIC = 20
 TOPIC_KEYWORD_TOP_N = 8
@@ -165,7 +165,7 @@ def build_doc_tokens(lang: str, verbose: bool = True) -> pd.DataFrame:
     df = df[df["lang"] == lang].copy()
     df["doc_id"] = df.index.astype(str)
     df = df[df["doc_id"].isin(valid_ids)]
-    df = df[df["is_main"]].copy()  # ESG-LDA와 동일하게 main scope만 사용(두 LDA 결과를 나란히 비교하기 위함)
+    df = df[df["is_main"]].copy()  # main만 사용 (ESG-LDA와 같음)
 
     if verbose:
         print(f"[{lang} 전체어휘 LDA] 대상 문서 {len(df)}건(main scope)")

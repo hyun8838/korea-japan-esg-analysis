@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """한일 분석방법과 분석결과를 비교하는 워크북을 생성한다.
 
-주의: 이 스크립트는 run_analysis_pipeline.py 실행 후(단계 I~IV 산출물이 output/kr, output/jp에 있는 상태) 실행해야 한다.
+주의: run_analysis_pipeline.py 실행 후 실행 (output/kr, output/jp 산출물 필요).
 """
 import sys
 from pathlib import Path
@@ -31,7 +31,7 @@ PIPELINE_FLOW = pd.DataFrame([
     {"단계": 1, "처리내용": "원문 로드", "목적": "esg_final_dataset_v3.xlsx에서 언어별(KR-/JP-) 행 분리"},
     {"단계": 2, "처리내용": "빈 문서/에러마커 제거", "목적": "null 본문·크롤링 실패 마커([non-html], [fetch failed] 등) 제외"},
     {"단계": 3, "처리내용": "텍스트 정제", "목적": "전화번호·이메일·URL·반복기호·UI 잔재(admin_stopwords) 제거"},
-    {"단계": 4, "처리내용": "정제 후 길이 필터", "목적": "200자 미만 문서 제외(japan/preprocessing MIN_CHARS=200 기준)"},
+    {"단계": 4, "처리내용": "정제 후 길이 필터", "목적": "200자 미만 문서 제외(MIN_CHARS=200 기준)"},
     {"단계": 5, "처리내용": "문장 분리", "목적": "한국어 kss(대체 정규식), 일본어 정규식 적용"},
     {"단계": 6, "처리내용": "ESG 키워드 매칭", "목적": "언어별 concept 사전(alias→canonical) 기반 span 매칭"},
     {"단계": 7, "처리내용": "longest-match 중복 제거", "목적": "겹치는 표현 중 긴 것만 selected로 채택"},
@@ -44,7 +44,7 @@ def _read_csv(path: Path) -> pd.DataFrame:
 
 
 def build_scope_funnel_table() -> pd.DataFrame:
-    """크롤링 원본 분류 → 저신뢰플래그 검토 반영 → 전처리(정제+길이필터) 최종까지, main scope
+    """크롤링 원본 분류, 저신뢰플래그 검토 반영, 전처리(정제+길이필터) 최종까지, main scope
     문서수가 단계별로 어떻게 바뀌는지 보여주는 표.
 
     저신뢰검토로 분류가 바뀐 문서는 분류 전후 단계에 각각 반영한다."""
@@ -91,9 +91,9 @@ def build_scope_funnel_table() -> pd.DataFrame:
 
 
 def build_doc_composition_table() -> pd.DataFrame:
-    """의뢰자 docx "I. 분석 대상의 문서 구성" 섹션.
+    """I. 분석 대상의 문서 구성 섹션.
     docs_{lang}.csv(단계 I 완료 후 최종 분석 대상 문서, UI정제+길이필터 반영) 기준 산출.
-    university(대학) 수와 entity(학과) 수는 다른 개념이라 별도 행으로 분리."""
+    university(대학) 수와 entity(학과) 수는 별도 행."""
     docs = {lang: _read_csv(cfg.OUTPUT_DIR / f"docs_{lang}.csv") for lang in ("kr", "jp")}
 
     def counts(cond_ko, cond_ja):
@@ -133,7 +133,7 @@ def build_doc_composition_table() -> pd.DataFrame:
 
 
 def build_aggregation_criteria_table() -> pd.DataFrame:
-    """"II. 집계기준 구분" — raw(longest-match 적용 전 전수) vs selected(적용 후, 본문 분석 기준)."""
+    """"II. 집계기준 구분": raw(longest-match 적용 전 전수) vs selected(적용 후, 본문 분석 기준)."""
     rows = []
     for lang in ("kr", "jp"):
         m = _read_csv(cfg.OUTPUT_DIR / f"mentions_{lang}_raw.csv")
@@ -236,7 +236,7 @@ def build():
             t.to_excel(writer, sheet_name=f"II10_ESG하위범주밀도_{lang}", index=False)
 
         # page_type별 ESG concept TF-IDF 특징어
-        # 한국어·일본어 어휘집합이 달라 직접 통계비교가 아니라 정성적 병렬대조
+        # 어휘집합이 달라 통계비교 아님, 정성 병렬 대조
         for lang in ("kr", "jp"):
             t = _read_csv(OUT / lang / "단계2_빈도분석" / f"B_page_type별_TFIDF_{lang}.csv")
             t.to_excel(writer, sheet_name=f"II11_TFIDF특징어_{lang}", index=False)
@@ -258,13 +258,13 @@ def build():
             t = _read_csv(OUT / lang / "단계3_연관분석" / f"D_계열별네트워크_요약_{lang}.csv")
             t.to_excel(writer, sheet_name=f"II12_계열별네트워크요약_{lang}", index=False)
 
-        # 카테고리 구성비 — 검정 없이 기술통계만
+        # 카테고리 구성비, 검정 없이 기술통계만
         comp = _read_csv(OUT / "significance" / "category_composition_descriptive.csv")
         if not comp.empty:
             comp.to_excel(writer, sheet_name="II13a_카테고리구성비_기술통계", index=False)
 
-        # 통계적 검정 결과 — 문서단위 Mann-Whitney U + Fisher-Pitman,
-        # 문서수 최소기준 통과분만, FDR(Benjamini-Hochberg) 보정값 포함
+        # 검정 결과 (Mann-Whitney U, Fisher-Pitman),
+        # 최소 문서수 통과분, FDR 보정값 포함
         sig = _read_csv(OUT / "significance" / "significance_tests_all.csv")
         if not sig.empty:
             sig.to_excel(writer, sheet_name="II13_통계검정결과", index=False)

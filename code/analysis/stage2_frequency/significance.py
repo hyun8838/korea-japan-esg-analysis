@@ -9,8 +9,7 @@
   4. page_type별 밀도 차이(문서단위)
   5. 3중교차표(target_field×page_type) 셀별 밀도 차이(문서단위)
 
-ESG 카테고리 구성비(전체 형태) 비교는 검정하지 않고 기술통계로만 제시 — "국가 A 문서집합 vs
-국가 B 문서집합"이 아니라 "프로필 전체 vs 전체" 비교라 문서단위 검정으로 안 바뀌기 때문.
+ESG 카테고리 구성비는 검정 없이 기술통계로만 제시.
 category_composition_descriptive.csv로 별도 산출.
 """
 import itertools
@@ -36,7 +35,7 @@ def _load_both():
 
 
 def _category_composition_descriptive(data: dict) -> pd.DataFrame:
-    """카테고리 구성비 — 검정 없이 기술통계만."""
+    """카테고리 구성비. 검정 없이 기술통계만."""
     cats = sorted(set(data["kr"]["merged"]["category"].unique()) | set(data["jp"]["merged"]["category"].unique()))
     total_kr, total_jp = len(data["kr"]["merged"]), len(data["jp"]["merged"])
     rows = []
@@ -110,7 +109,7 @@ def _crosstab_cell_tests(data: dict) -> list:
                 (data["jp"]["docs"]["target_field_primary"] == tf) & (data["jp"]["docs"]["page_type_reviewed"] == pt)
             ]
             if len(d_ko) < 5 or len(d_ja) < 5:
-                continue  # 문서단위 최소표본 미달 — 검정 불가능한 건 결과에도 안 넣음
+                continue  # 최소 표본 미달, 결과 제외
             m_ko = data["kr"]["merged"][
                 (data["kr"]["merged"]["target_field_primary"] == tf)
                 & (data["kr"]["merged"]["page_type_reviewed"] == pt)
@@ -214,8 +213,8 @@ def build_within_country_significance(out_dir: Path) -> pd.DataFrame:
 
         lang_rows = omnibus_rows + posthoc_tf + posthoc_pt
         lang_df = pd.DataFrame(lang_rows)
-        # 국가별 FDR 묶음 — 한국 검정끼리, 일본 검정끼리 각각 보정.
-        # 옴니버스(kw_p)와 post-hoc(mwu_p/fp_p)은 서로 다른 검정이라 FDR도 따로 적용.
+        # 국가별 FDR 묶음. 한국 검정끼리, 일본 검정끼리 각각 보정.
+        # 옴니버스(kw_p)와 post-hoc(mwu_p/fp_p)은 FDR 따로.
         lang_df = st.apply_fdr_to_family(lang_df, p_col="kw_p", q_col="fdr_q_kw")
         lang_df = st.apply_fdr_to_family(lang_df, p_col="mwu_p", q_col="fdr_q_mwu")
         lang_df = st.apply_fdr_to_family(lang_df, p_col="fp_p", q_col="fdr_q_fp")

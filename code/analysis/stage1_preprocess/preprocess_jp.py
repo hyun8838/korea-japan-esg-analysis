@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""단계 I(일본어 전처리): 일본어 문서를 문장 단위 ESG mention table로 변환한다.
+"""단계 I(일본어 전처리): 일본어 문서를 문장 단위 ESG mention 테이블로 변환한다.
 
 일본어 사전과 UI 불용어를 사용하고, 정규식 문장 분리·span 매칭·longest-match를 수행한다."""
 import json
@@ -48,16 +48,16 @@ def load_stopwords_ja(path: Path = ADMIN_STOPWORDS_JA_PATH) -> set:
 def load_esg_concepts_ja(path: Path = ESG_CONCEPTS_JA_PATH) -> dict:
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
-    # 단독 숫자 alias는 ESG 맥락과 무관한 숫자도 매칭할 수 있어 제외.
+    # 단독 숫자 alias 제외 (ESG 무관 숫자 오매칭)
     # 양국 사전의 Scope 1/2/3 포함 범위 차이는 결과 해석에 반영.
-    # 카테고리 라벨을 한국어 사전과 통일: 'ESG'(총괄)→'ESG_META', 'DUP_GS'→'DUP_SG'
+    # 카테고리 라벨을 한국어 사전과 통일. 'ESG'(총괄)은 'ESG_META', 'DUP_GS'는 'DUP_SG'
     _CATEGORY_RENAME = {"ESG": "ESG_META", "DUP_GS": "DUP_SG"}
 
     concepts = []
     for c in raw["concepts"]:
         aliases = [a for a in c["aliases"] if not re.fullmatch(r"[0-9]+", a)]
         if not aliases:
-            continue  # concept 전체가 숫자뿐이면 통째로 제외
+            continue  # 숫자뿐인 concept 제외
         category = _CATEGORY_RENAME.get(c["category"], c["category"])
         concepts.append({"canonical": c["canonical_ja"], "category": category, "aliases": aliases})
 
@@ -110,7 +110,6 @@ def split_sentences_ja(text: str, min_len: int = 5) -> list:
 
 def _track_of_ja(alias: str) -> str:
     # get_keyword_track()과 동일 규칙. 일본어 문자가 하나도 없으면 Track C
-    # (없으면 소문자 영단어가 Track A/B로 잘못 분류됨)
     if re.match(r"^[A-Z][A-Za-z0-9]{1,}$", alias):
         return "C"
     if not re.search(r"[一-鿿゠-ヿｦ-ﾟ]", alias):
@@ -122,9 +121,8 @@ def _track_of_ja(alias: str) -> str:
 
 ALIAS_POOL_JA = mention_common.build_alias_pool(ESG_CONCEPTS_JA, FP_EXCLUDE_JA, _track_of_ja)
 
-# 단일 한자 alias(水/法 등)는 substring 매칭이라 고유명사 안에서도 걸림
-# (예: お茶の水女子大学 → E(水) 오탐이 대학 전체 문서에 체계적 발생)
-# 문장 매칭 전 해당 부분 문자열을 동일 길이 더미 문자로 마스킹해 위치는 보존하면서 오매칭만 차단
+# 단일 한자 alias(水/法 등)는 고유명사 안에서도 매칭됨
+# 매칭 전 같은 길이 더미 문자로 마스킹 (위치 보존)
 _JA_BLOCKED_CONTEXT = ["お茶の水"]
 
 
@@ -160,7 +158,7 @@ def run(limit_docs: int | None = None, verbose: bool = True):
 
     df_jp["cleaned_text_len"] = df_jp["doc_id"].map(lambda d: len(cleaned_texts[d]))
     n_before = len(df_jp)
-    # japan/preprocessing/step1_preprocess.ipynb의 MIN_CHARS=200(정제 후 길이 기준)과 동일 적용
+    # 정제 후 200자 미만 문서 제외
     short_ids = set(df_jp.loc[df_jp["cleaned_text_len"] < io_common.MIN_CLEANED_CHARS, "doc_id"])
     df_jp = df_jp[~df_jp["doc_id"].isin(short_ids)].copy()
     all_rows = [r for r in all_rows if r["doc_id"] not in short_ids]

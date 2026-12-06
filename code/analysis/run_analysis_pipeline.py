@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""전체 파이프라인 실행: 단계 I(언어별 전처리) → II(빈도) → III(연관) → IV(ESG LDA + 전체어휘 LDA), 한국·일본 순.
+"""전체 파이프라인 실행: 단계 I(언어별 전처리), II(빈도), III(연관), IV(ESG LDA와 전체어휘 LDA)를 한국·일본 순으로 실행한다.
 
 사용법: python run_analysis_pipeline.py
 (kss/KoNLPy Okt/Janome/gensim/networkx/matplotlib/wordcloud/sklearn 설치 필요.
 Okt는 전체어휘 LDA에 사용하며 JAVA_HOME은 실행 환경에 맞게 설정한다.)
 
-언어 코드는 kr(한국)/jp(일본)로 통일 (common/config.py LANGS 참고).
+언어 코드는 kr/jp.
 
 폴더 구조:
   common/                 경로·라벨·IO 등 공용 유틸
@@ -48,9 +48,9 @@ def run_stage234():
         stage3.build_stage3_report(lang)
         stage4_esg.build_stage4_report(lang)
         stage4_full.build_stage4_full_report(lang)
-    # 한일 비교 문서단위 검정(Mann-Whitney U, Fisher-Pitman, FDR)은 두 언어 산출 후 실행
+    # 한일 비교 검정: 두 언어 산출 후 실행
     stage2_significance.build_significance_report(cfg.OUTPUT_DIR / "significance")
-    # 국가 내부 통계검정 — 한국·일본 각각 자기 안에서 계열별/page_type별 밀도 이질성
+    # 국가 내 검정: 계열별·page_type별 밀도 이질성
     stage2_significance.build_within_country_significance(cfg.OUTPUT_DIR / "significance")
 
 

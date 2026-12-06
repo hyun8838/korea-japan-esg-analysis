@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """URL 목록의 분류용 스니펫과 최종 분석용 본문을 단계별로 추출한다."""
 import os
-from pathlib import Path
 import argparse
 import json
 import re
@@ -13,10 +12,9 @@ import trafilatura
 from bs4 import BeautifulSoup
 from openpyxl.styles import Font, PatternFill
 
-RESEARCH_ROOT = os.environ.get(
-    "ESG_RESEARCH_ROOT",
-    str(Path.home() / "Desktop" / "JHI" / "Lab Project" / "ESG"),
-)
+if not os.environ.get("ESG_RESEARCH_ROOT"):
+    raise RuntimeError("ESG_RESEARCH_ROOT 환경변수에 비공개 연구자료 폴더를 지정하세요.")
+RESEARCH_ROOT = os.environ["ESG_RESEARCH_ROOT"]
 COMP_ROOT = f"{RESEARCH_ROOT}/comp"
 
 SNIPPET_SRC = f"{COMP_ROOT}/0_crawling/phase4_url_inventory/url_inventory_full.xlsx"

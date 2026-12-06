@@ -1,15 +1,9 @@
 # -*- coding: utf-8 -*-
-"""E 하위범주 문서단위 밀도 — 중앙값 확인 + 오염 키워드 제외 민감도 분석.
-
-배경: 보고서 본문의 "E 하위범주 문서단위 밀도비 0.60"은 '문서당 언급 0.70배 ÷ 평균 문서길이
-1.16배' 계산으로 나온 값인데, 이는 총합÷총합인 코퍼스단위 비(0.598)를 재현할 뿐 문서단위
-평균비(0.604)의 분해는 아니다. 중앙값비(0.37)도 저장 산출물에 없어 검증이 불가능했다.
-이 스크립트는 (1) 중앙값을 실제로 계산해 저장하고, (2) 오염 키워드 제외 후 밀도비가
-얼마까지 움직이는지 민감도 분석을 한다.
+"""E 하위범주 문서단위 밀도의 중앙값과 오염 키워드 제외 민감도를 계산한다.
 
 민감도 시나리오:
   - JP_管理栄養  : JP E하위범주에서 '管理' 매칭 중 직후 2글자가 '栄養'인 것(管理栄養士/
-                  管理栄養学科/管理栄養学専攻 — 국가자격·학과명 상용구) 제외
+                  管理栄養学科/管理栄養学専攻, 국가자격·학과명 상용구) 제외
   - JP_水        : JP E하위범주에서 canonical='水' 매칭 전건 제외
                   (到達水準/御茶ノ水/水野/（水）=수요일 등 대부분 오탐 확인,
                    한국 사전에는 설계상 대응 키워드가 없음)
@@ -21,7 +15,7 @@
 
 검증: 기준 시나리오의 U·p·rank_biserial이 저장 산출물 significance_tests_all.csv
 (subcategory=E: p=7.845979e-29, rank_biserial=-0.2874) 및 scipy 1.13.1 mannwhitneyu와
-완전히 일치함을 확인 (아래 _mannwhitney는 scipy 없이도 돌아가도록 numpy로 재구현한 것).
+scipy mannwhitneyu와 같은 값 (numpy 재구현).
 """
 import math
 import sys
@@ -34,9 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import config as cfg
 from common.io_common import load_enriched, doc_densities
-try:  # frequency.py는 matplotlib 의존 — 없는 환경에서도 이 스크립트는 돌아야 함
+try:  # frequency.py는 matplotlib 필요, 없으면 fallback
     from stage2_frequency.frequency import ESG_SUBCATEGORY_MEMBERSHIP
-except ModuleNotFoundError:  # 정의는 stage2_frequency/frequency.py와 동일해야 함
+except ModuleNotFoundError:  # frequency.py와 같은 정의
     ESG_SUBCATEGORY_MEMBERSHIP = {
         "E": {"E", "DUP_ES", "DUP_EG"},
         "S": {"S", "DUP_ES", "DUP_SG"},

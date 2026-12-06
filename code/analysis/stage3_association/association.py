@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""단계 III 연관분석(mention 기반) — 한국·일본 공용 모듈.
+"""단계 III 연관분석(mention 기반). 한국·일본 공용 모듈.
 
 문장 단위 selected mention 조합으로 edge를 생성한다(문자열 재탐색 없음).
 네트워크 그림 + 단순 등장횟수 + Ochiai 계수를 한국·일본 동일 형식으로 산출.
@@ -7,12 +7,10 @@
 - anchor_sent_n: 개념이 등장한 문장 수
 - co_sent_n: 두 개념이 같은 문장에 함께 등장한 문장 수 (= 단순 등장횟수)
 - ochiai = co_sent_n / sqrt(anchor_sent_n_a * anchor_sent_n_b)
-- 내부 중첩 쌍(한 canonical이 다른 canonical의 부분 문자열) 자동 차단 — 수동 나열 대신 일반
-  규칙으로 구현해 두 언어 모두에 동일하게 적용
+- 내부 중첩 쌍(한 canonical이 다른 canonical의 부분 문자열) 자동 차단. 두 언어 공통 규칙.
 
 그림/표에 실제로 등장하는 상위 쌍마다 원문 문장 예시(쌍당 최대 4개, common/sample_text.py 기준)를
-산출. 그림 chrome 텍스트(제목)는 영문으로 통일하되, 네트워크 노드/막대그래프의 concept 자체
-(원문 키워드)는 번역하지 않고 그대로 둔다.
+산출. 그림 제목은 영문, 노드·막대의 concept은 원문 그대로.
 """
 import itertools
 import sys
@@ -52,8 +50,8 @@ def build_sentence_concept_table(merged: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_anchor_sent_n(sentence_table: pd.DataFrame) -> dict:
-    """개념(canonical)별 등장 문장 수(anchor_sent_n) — concept node 자체의 빈도.
-    compute_edges의 쌍(edge) 필터링에도 쓰이고, build_top_concept_nodes의 순위 산정에도 쓰임."""
+    """개념(canonical)별 등장 문장 수(anchor_sent_n). concept node 자체의 빈도.
+    compute_edges 필터와 build_top_concept_nodes 순위에 함께 쓴다."""
     anchor_sent = {}
     for concepts in sentence_table["canonical"]:
         for c in set(concepts):
@@ -133,7 +131,7 @@ def plot_network(edges: pd.DataFrame, lang: str, out_path: Path, top_n: int = 40
     for _, r in top.iterrows():
         g.add_edge(r["concept_a"], r["concept_b"], weight=r["ochiai"], co_n=r["co_sent_n"])
 
-    plotting.set_font(lang)  # 노드 라벨은 원문 concept 그대로 표시 — CJK 폰트 필요
+    plotting.set_font(lang)  # 노드 라벨 원문, CJK 폰트
     fig, ax = plt.subplots(figsize=(11, 9))
     pos = nx.spring_layout(g, seed=42, k=0.6)
     weights = [g[u][v]["weight"] * 20 for u, v in g.edges()]
@@ -153,7 +151,7 @@ def plot_network(edges: pd.DataFrame, lang: str, out_path: Path, top_n: int = 40
 
 # D. 계열별 핵심 연관어 네트워크
 def build_target_field_networks(merged: pd.DataFrame, docs: pd.DataFrame, lang: str, out_dir: Path, min_docs: int = 30):
-    """target_field별로 슬라이싱해 기존 네트워크 로직 재사용. 문서 30건 미만 계열은 스킵(LDA scope B와 동일 기준)."""
+    """target_field별로 슬라이싱해 같은 네트워크 로직 적용. 문서 30건 미만 계열은 스킵."""
     category_of = _category_of_map(merged)
     m_main = merged[merged["is_main"]]
     summary_rows = []
@@ -205,10 +203,10 @@ def plot_top_pairs_bar(edges: pd.DataFrame, value_col: str, lang: str, out_path:
 
 
 # E. 상위 N개 ESG concept node
-# top_cooccurrence/top_ochiai는 쌍(edge) 순위이고, 이건 개별 키워드(node) 자체의
-# 등장 문장 수(anchor_sent_n) 순위. 한일 양쪽 다 산출.
+# top_cooccurrence/top_ochiai는 쌍 순위, 이건 concept 단위 순위
+# (anchor_sent_n). 한일 양쪽 산출.
 def build_top_concept_nodes(sentence_table: pd.DataFrame, category_of: dict, top_n: int = None) -> pd.DataFrame:
-    """top_n=None이면 전체 concept 순위(상위 25개 CSV와 함께 전체 데이터도 첨부)."""
+    """top_n=None이면 전체 concept 순위를 CSV로 저장."""
     anchor_sent = compute_anchor_sent_n(sentence_table)
     table = pd.DataFrame(
         [{"concept": c, "category": category_of.get(c, ""), "sent_n": n} for c, n in anchor_sent.items()]
@@ -225,7 +223,7 @@ CATEGORY_COLORS = {
 
 
 def plot_top_concept_nodes(table: pd.DataFrame, lang: str, out_path: Path, top_n: int = 25):
-    top = table.sort_values("sent_n", ascending=True)  # 가로막대: 위쪽이 1위가 되도록
+    top = table.sort_values("sent_n", ascending=True)  # 가로막대, 위쪽이 1위
     plotting.set_font(lang)  # 막대 y축 라벨(concept 원문) 표시에 CJK 폰트 필요
     fig, ax = plt.subplots(figsize=(9, 0.35 * len(top) + 1.5))
     colors = [CATEGORY_COLORS.get(c, "tab:gray") for c in top["category"]]
@@ -263,7 +261,7 @@ def build_stage3_report(lang: str):
 
     tf_network_summary = build_target_field_networks(merged, docs, lang, out_dir)
 
-    # 상위 쌍(막대그래프에 실제로 표시되는 top20 x 2지표, 중복 제거) 원문 샘플
+    # 막대에 표시된 top20 x 2지표 쌍 원문 샘플
     shown_pairs = pd.concat([
         edges.sort_values("co_sent_n", ascending=False).head(20),
         edges.sort_values("ochiai", ascending=False).head(20),
